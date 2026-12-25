@@ -1,0 +1,6 @@
+{
+  "organization": "Wheel Masters (Pvt) Ltd",
+  "headquarters": "514/A, 3A Maithripala Senanayake Mawatha, Anuradhapura",
+  "relay_server": "https://relay.example.com",
+  "auth_mode": "SSO / MFA required for office staff"
+}

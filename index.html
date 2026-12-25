@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeskFlow Web — Multi-Device Remote Console</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-blue-600 text-white font-bold flex items-center justify-center">DF</div>
+        <div>
+          <h1 class="font-semibold text-base leading-tight">DeskFlow Web</h1>
+          <p id="orgLabel" class="text-xs text-slate-500">Wheel Masters Plaza • Branch Console</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <input id="searchInput" type="search" placeholder="Search device or branch..." class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        <button id="addBtn" class="px-3 py-1.5 text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white rounded-lg">+ Add Device</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-4">
+        <div class="text-xs text-slate-500">Total Endpoints</div>
+        <div id="statTotal" class="text-2xl font-bold mt-1">0</div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-4">
+        <div class="text-xs text-slate-500">Online Now</div>
+        <div id="statOnline" class="text-2xl font-bold text-emerald-600 mt-1">0</div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-4">
+        <div class="text-xs text-slate-500">Full Control (Desktop)</div>
+        <div id="statFull" class="text-2xl font-bold text-blue-600 mt-1">0</div>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-4">
+        <div class="text-xs text-slate-500">Mobile View / MDM</div>
+        <div id="statMobile" class="text-2xl font-bold text-amber-600 mt-1">0</div>
+      </div>
+    </section>
+
+    <section class="flex flex-wrap items-center gap-2" id="filterBar">
+      <button data-os="ALL" class="filter-btn px-3 py-1.5 text-xs font-medium rounded-full bg-blue-600 text-white">All OS</button>
+      <button data-os="Desktop" class="filter-btn px-3 py-1.5 text-xs font-medium rounded-full bg-white border border-slate-300 text-slate-700">Desktop</button>
+      <button data-os="Android" class="filter-btn px-3 py-1.5 text-xs font-medium rounded-full bg-white border border-slate-300 text-slate-700">Android</button>
+      <button data-os="iOS" class="filter-btn px-3 py-1.5 text-xs font-medium rounded-full bg-white border border-slate-300 text-slate-700">iOS / iPadOS</button>
+    </section>
+
+    <section id="deviceGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></section>
+  </main>
+
+  <div id="sessionModal" class="fixed inset-0 bg-slate-900/60 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-2xl w-full overflow-hidden shadow-xl border border-slate-200">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h2 id="modalTitle" class="font-semibold text-sm">Remote Session</h2>
+          <p id="modalSub" class="text-xs text-slate-500"></p>
+        </div>
+        <button id="closeModal" class="px-2.5 py-1 text-xs rounded-lg bg-slate-100 hover:bg-slate-200">Close</button>
+      </div>
+      <div id="modalBody" class="p-5 space-y-3 text-sm"></div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "deskflow_devices_v1";
+    const defaults = [
+      { id: "WM-ANU-01", name: "Anuradhapura ERP Desk", branch: "Anuradhapura Plaza", os: "Desktop", mode: "Full Control", online: true },
+      { id: "WM-KND-02", name: "Kandy Stores PC (Harshika)", branch: "Kandy (Katugastota)", os: "Desktop", mode: "Full Control", online: true },
+      { id: "WM-VAV-03", name: "Vavuniya Counter Terminal", branch: "Vavuniya", os: "Desktop", mode: "Full Control", online: false },
+      { id: "WM-MOB-04", name: "Field Supervisor Tablet", branch: "Nuwarawewa", os: "Android", mode: "Attended / MDM", online: true },
+      { id: "WM-IOS-05", name: "Branch Manager iPad", branch: "Abathenna", os: "iOS", mode: "Broadcast View Only", online: true }
+    ];
+
+    let devices = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") || defaults;
+    let activeOs = "ALL";
+
+    function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(devices)); }
+
+    function render() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const filtered = devices.filter(d =>
+        (activeOs === "ALL" || d.os === activeOs) &&
+        (!q || `${d.name} ${d.branch} ${d.id} ${d.os}`.toLowerCase().includes(q))
+      );
+
+      document.getElementById("statTotal").textContent = devices.length;
+      document.getElementById("statOnline").textContent = devices.filter(d => d.online).length;
+      document.getElementById("statFull").textContent = devices.filter(d => d.os === "Desktop").length;
+      document.getElementById("statMobile").textContent = devices.filter(d => d.os !== "Desktop").length;
+
+      const badge = (mode) => {
+        if (mode === "Full Control") return "bg-blue-50 text-blue-700 border-blue-200";
+        if (mode.includes("MDM")) return "bg-amber-50 text-amber-700 border-amber-200";
+        return "bg-slate-100 text-slate-700 border-slate-200";
+      };
+
+      document.getElementById("deviceGrid").innerHTML = filtered.map(d => `
+        <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-4">
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-mono text-slate-500">${d.id}</span>
+              <span class="inline-flex items-center gap-1.5 text-xs font-medium ${d.online ? 'text-emerald-700' : 'text-slate-400'}">
+                <span class="w-2 h-2 rounded-full ${d.online ? 'bg-emerald-500' : 'bg-slate-300'}"></span>
+                ${d.online ? 'Online' : 'Offline'}
+              </span>
+            </div>
+            <h3 class="font-semibold text-base">${d.name}</h3>
+            <p class="text-xs text-slate-500">${d.branch} • ${d.os}</p>
+            <span class="inline-block mt-1 text-[11px] px-2 py-0.5 rounded-full border ${badge(d.mode)}">${d.mode}</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="openSession('${d.id}')" class="flex-1 px-3 py-2 text-xs font-medium rounded-lg ${d.online ? 'bg-blue-600 hover:bg-blue-700 text-white' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}" ${d.online ? '' : 'disabled'}>Connect</button>
+            <button onclick="toggleOnline('${d.id}')" class="px-2.5 py-2 text-xs rounded-lg border border-slate-200 hover:bg-slate-50">Toggle</button>
+          </div>
+        </div>
+      `).join("") || `<div class="col-span-full text-center text-sm text-slate-500 py-10">No matching devices.</div>`;
+    }
+
+    window.toggleOnline = (id) => {
+      devices = devices.map(d => d.id === id ? { ...d, online: !d.online } : d);
+      save(); render();
+    };
+
+    window.openSession = (id) => {
+      const d = devices.find(x => x.id === id);
+      if (!d) return;
+      document.getElementById("modalTitle").textContent = `${d.name} (${d.id})`;
+      document.getElementById("modalSub").textContent = `${d.branch} • ${d.os} • ${d.mode}`;
+      document.getElementById("modalBody").innerHTML = `
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 font-mono text-xs">
+          Relay target: configure your RustDesk / MeshCentral / Guacamole endpoint in config.example.json
+        </div>
+        <p class="text-slate-600">
+          ${d.os === "iOS"
+            ? "iOS/iPadOS supports screen broadcast/viewing and MDM policy actions—full unattended UI control is blocked by Apple."
+            : d.os === "Android"
+              ? "Android supports attended/MDM enterprise control depending on OEM agent permissions."
+              : "Desktop supports full remote input, file transfer, and shell once the enrolled agent is running."}
+        </p>
+      `;
+      const m = document.getElementById("sessionModal");
+      m.classList.remove("hidden"); m.classList.add("flex");
+    };
+
+    document.getElementById("closeModal").onclick = () => {
+      const m = document.getElementById("sessionModal");
+      m.classList.add("hidden"); m.classList.remove("flex");
+    };
+
+    document.getElementById("addBtn").onclick = () => {
+      const name = prompt("Device name:");
+      if (!name) return;
+      const branch = prompt("Branch (e.g. Anuradhapura, Kandy):", "Anuradhapura") || "Anuradhapura";
+      const osInput = prompt("OS (Desktop, Android, iOS):", "Desktop") || "Desktop";
+      const os = ["Desktop", "Android", "iOS"].includes(osInput) ? osInput : "Desktop";
+      const mode = os === "Desktop" ? "Full Control" : (os === "Android" ? "Attended / MDM" : "Broadcast View Only");
+      devices.unshift({ id: "WM-" + Math.floor(100 + Math.random() * 900), name, branch, os, mode, online: true });
+      save(); render();
+    };
+
+    document.querySelectorAll(".filter-btn").forEach(btn => {
+      btn.onclick = () => {
+        activeOs = btn.dataset.os;
+        document.querySelectorAll(".filter-btn").forEach(b => b.className = "filter-btn px-3 py-1.5 text-xs font-medium rounded-full bg-white border border-slate-300 text-slate-700");
+        btn.className = "filter-btn px-3 py-1.5 text-xs font-medium rounded-full bg-blue-600 text-white";
+        render();
+      };
+    });
+
+    document.getElementById("searchInput").oninput = render;
+    render();
+  </script>
+</body>
+</html>
